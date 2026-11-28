@@ -1,12 +1,17 @@
-# Library Management System
+# MyOasis — Library Management System
 
-A RESTful library catalog API built with **NestJS 10**, **Prisma ORM 5**, **PostgreSQL**, and **TypeScript**. The backend supports book and genre management, catalog search and pagination, user registration and login, JWT authentication, and librarian-only book management.
+**MyOasis** is a library catalog experience built around the idea: “Your little escape into a world of stories.” Its React frontend lets readers browse, search, and filter the catalog, while the NestJS API manages the library data.
+
+The backend uses **NestJS 10**, **Prisma ORM 5**, **PostgreSQL**, and **TypeScript**. It supports book and genre management, catalog search and pagination, user registration and login, JWT authentication, and librarian-only book management.
 
 ## Features
 
 - Full CRUD (Create, Read, Update, Delete) operations for books and genres.
 - Book filtering by genre and case-insensitive search across title and author.
 - Pagination for book listings.
+- Responsive MyOasis catalog with debounced search, combined genre filtering, and book detail pages.
+- Client-side sorting by title or author on the current results page.
+- Loading skeletons and clear loading, empty, not-found, and error states.
 - DTO-based request validation using `class-validator` and NestJS `ValidationPipe`.
 - User registration and login with passwords hashed using bcrypt.
 - JWT access tokens for authenticated requests.
@@ -18,6 +23,9 @@ A RESTful library catalog API built with **NestJS 10**, **Prisma ORM 5**, **Post
 ## Technologies
 
 - Node.js 20 or later
+- React 18
+- Vite 6
+- React Router 7
 - TypeScript
 - NestJS 10
 - Prisma ORM 5 and Prisma Client
@@ -46,6 +54,18 @@ library-management-system/
 │   │   ├── app.module.ts
 │   │   └── main.ts              # Global validation, CORS and app bootstrap
 │   ├── .env.example
+│   └── package.json
+├── client/
+│   ├── public/
+│   │   └── favicon.svg          # MyOasis book-and-leaf mark
+│   ├── src/
+│   │   ├── components/          # Search, book cards and paginated results
+│   │   ├── pages/               # Catalogue and book detail routes
+│   │   ├── App.jsx              # MyOasis navigation and routes
+│   │   ├── main.jsx             # React entry point and BrowserRouter
+│   │   └── styles.css           # Responsive MyOasis visual system
+│   ├── .env                     # Public API URL used by Vite
+│   ├── index.html
 │   └── package.json
 └── README.md
 ```
@@ -114,6 +134,31 @@ http://localhost:3000
 ```
 
 The port can be changed using the `PORT` environment variable.
+
+## Run MyOasis
+
+Keep the API running in its terminal. From the repository root, open a second terminal and start the frontend:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Vite prints the local frontend URL when it starts. The frontend reads its public API base URL from `client/.env`:
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+The checked-in value points to the local API and is not a secret. Start the API and make sure its database is available before browsing books. MyOasis uses the public `GET /books`, `GET /books/:id`, and `GET /genres` endpoints. Search and genre filters are combined in the paginated book request; sorting is applied to the currently loaded page.
+
+To create a production build of the frontend:
+
+```bash
+cd client
+npm run build
+```
 
 ## API endpoints
 

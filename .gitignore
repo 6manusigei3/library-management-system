@@ -21,3 +21,6 @@ coverage/
 # Prisma generated artifacts
 api/src/generated/prisma/
 
+# Public Vite API configuration
+!client/.env
+

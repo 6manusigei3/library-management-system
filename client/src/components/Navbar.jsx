@@ -8,7 +8,9 @@ export default function Navbar() {
 
   useEffect(() => {
     if (location.pathname === '/' && location.hash === '#catalog') {
-      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+      document
+        .getElementById('catalog')
+        ?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [location.hash, location.pathname]);
 
@@ -31,13 +33,20 @@ export default function Navbar() {
             Browse Books
           </Link>
           <Link className="nav-link nav-reading-link" to="/reading-list">
-            Reading List <span className="nav-reading-count">{readingListCount}</span>
+            Reading List{' '}
+            <span className="nav-reading-count">{readingListCount}</span>
           </Link>
           <Link className="nav-link" to="/login">
             Login
           </Link>
           <Link className="nav-link" to="/space-booking">
             Space Booking
+          </Link>
+          <Link className="nav-link" to="/admin/borrow-requests">
+            Admin Requests
+          </Link>
+          <Link className="nav-link" to="/admin/bookings">
+            Admin Bookings
           </Link>
           <span className="nav-note">
             <span className="status-dot" aria-hidden="true" />

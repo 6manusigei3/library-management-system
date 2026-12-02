@@ -87,6 +87,14 @@ export class BooksService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
         throw new NotFoundException(`Book ${id} not found`);
       }
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Cannot delete a book that has borrow request history',
+        );
+      }
       throw error;
     }
   }

@@ -1354,6 +1354,14 @@ select:focus-visible {
   margin-top: 5px;
 }
 
+.reading-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
 .account-page {
   display: flex;
   align-items: flex-start;
@@ -1484,9 +1492,172 @@ select:focus-visible {
   gap: 9px;
 }
 
+.admin-page {
+  min-height: calc(100vh - 160px);
+  padding-top: 76px;
+  padding-bottom: 90px;
+}
+
+.admin-state {
+  display: flex;
+  min-height: 180px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.admin-state h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 500;
+}
+
+.admin-state .page-description {
+  margin: 0 0 8px;
+}
+
+.admin-state-panel p {
+  margin-bottom: 12px;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fffefa;
+}
+
+.admin-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.admin-table th {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f3f1ea;
+  color: #647068;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.admin-table td {
+  padding: 15px 16px;
+  border-bottom: 1px solid #eeeae2;
+  color: #657069;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table td strong,
+.admin-table td > span:not(.status-pill) {
+  display: block;
+}
+
+.admin-table td strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-table td strong + span {
+  margin-top: 4px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 30px;
+  background: #edf0e9;
+  color: var(--green-dark);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.status-pending {
+  background: #f7f0dd;
+  color: #80642b;
+}
+
+.status-approved,
+.status-confirmed,
+.status-returned,
+.status-completed {
+  background: #e8f0e7;
+  color: #365646;
+}
+
+.status-rejected,
+.status-cancelled {
+  background: #f8eae7;
+  color: #914b41;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-action {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #d6e0d4;
+  border-radius: 3px;
+  background: #f0f4ed;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.admin-action:hover:not(:disabled) {
+  background: #e2ebdf;
+}
+
+.admin-action-muted {
+  border-color: #e8d8d3;
+  background: #fbf3f1;
+  color: #87493f;
+}
+
+.admin-action-muted:hover:not(:disabled) {
+  background: #f6e8e4;
+}
+
+.admin-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 @media (max-width: 900px) {
   .page-shell {
     width: min(100% - 48px, 760px);
+  }
+
+  .nav-links {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px 16px;
+  }
+
+  .nav-note {
+    display: none;
   }
 
   .hero-inner {
@@ -1568,7 +1739,8 @@ select:focus-visible {
   }
 
   .reading-list-page,
-  .account-page {
+  .account-page,
+  .admin-page {
     min-height: calc(100vh - 136px);
     padding-top: 52px;
     padding-bottom: 60px;
@@ -1754,6 +1926,21 @@ select:focus-visible {
 
   .page-heading {
     align-items: flex-start;
+  }
+
+  .reading-list-heading {
+    flex-direction: column;
+  }
+
+  .reading-list-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .reading-list-actions .button {
+    flex: 1;
+    padding-inline: 9px;
+    font-size: 10px;
   }
 
   .page-heading h1,

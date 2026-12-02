@@ -2,7 +2,7 @@
 
 **MyOasis** is a library catalog experience built around the idea: “Your little escape into a world of stories.” Its React frontend lets readers browse, search, and filter the catalog, while the NestJS API manages the library data.
 
-The backend uses **NestJS 10**, **Prisma ORM 5**, **PostgreSQL**, and **TypeScript**. It supports book and genre management, catalog search and pagination, user registration and login, JWT authentication, and librarian-only book management.
+The backend uses **NestJS 10**, **Prisma ORM 5**, **PostgreSQL**, and **TypeScript**. It supports book and genre management, catalog search and pagination, user registration and login, JWT authentication, borrow requests with return fines, space bookings, and librarian-only administration.
 
 ## Features
 
@@ -17,6 +17,8 @@ The backend uses **NestJS 10**, **Prisma ORM 5**, **PostgreSQL**, and **TypeScri
 - JWT access tokens for authenticated requests.
 - Role-based authorization: only users with the `LIBRARIAN` role can create, update, or delete books.
 - Authenticated user profile endpoint.
+- Patron borrow requests with librarian approval and overdue fine tracking.
+- Authenticated space bookings with overlap prevention and librarian booking views.
 - Prisma migrations and a repeatable seed script.
 - Postman collection covering the API endpoints.
 
@@ -47,6 +49,8 @@ library-management-system/
 │   │   └── seed.ts              # Sample genres and books
 │   ├── src/
 │   │   ├── auth/                # Register, login, JWT strategy and role guards
+│   │   ├── bookings/            # Space availability, bookings and admin listing
+│   │   ├── borrow-requests/     # Patron requests, transitions and fine calculator
 │   │   ├── books/               # Book CRUD, search, pagination and DTOs
 │   │   ├── genres/              # Genre CRUD and DTOs
 │   │   ├── prisma/              # Shared Prisma service and module
@@ -59,8 +63,8 @@ library-management-system/
 │   ├── public/
 │   │   └── favicon.svg          # MyOasis book-and-leaf mark
 │   ├── src/
-│   │   ├── components/          # Search, book cards and paginated results
-│   │   ├── pages/               # Catalogue and book detail routes
+│   │   ├── components/          # Search, protected and administration routes
+│   │   ├── pages/               # Catalogue, account, booking and admin pages
 │   │   ├── App.jsx              # MyOasis navigation and routes
 │   │   ├── main.jsx             # React entry point and BrowserRouter
 │   │   └── styles.css           # Responsive MyOasis visual system
@@ -117,7 +121,7 @@ To load the sample catalog:
 npm run db:seed
 ```
 
-The seed script upserts four genres—Fiction, Science Fiction, Fantasy, and Mystery—and twenty sample books. It can be run repeatedly without creating duplicate genre or book records.
+The seed script upserts four genres—Fiction, Science Fiction, Fantasy, and Mystery—twenty sample books, and three bookable spaces. It can be run repeatedly without creating duplicate records.
 
 ## Run the API
 
@@ -259,6 +263,36 @@ The response contains the current page of books and pagination metadata:
 }
 ```
 
+### Borrow requests
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/borrow-requests` | Submit one or more book IDs as separate borrow requests | PATRON |
+| GET | `/admin/borrow-requests` | List requests with patron and book details | LIBRARIAN |
+| PATCH | `/admin/borrow-requests/:id` | Approve, reject, or mark an approved request returned | LIBRARIAN |
+
+Submit a non-empty, duplicate-free `bookIds` array. The server derives the
+patron from the JWT, validates every book, and creates the requests atomically.
+New requests are due 14 days after submission. A request can move from
+`PENDING` to `APPROVED` or `REJECTED`, and an approved request can move to
+`RETURNED`. Returning a book records the return time and calculates a fine at
+one currency unit per whole overdue day; partial overdue days count as one day.
+Only one active request (`PENDING` or `APPROVED`) per patron and book is
+allowed.
+
+### Space bookings
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/spaces` | List active bookable spaces | Authenticated user |
+| POST | `/bookings` | Book a space for a start/end time | Authenticated user |
+| GET | `/admin/bookings` | List bookings with patron and space details | LIBRARIAN |
+
+Booking times must be valid future date-times with the end after the start.
+The API rejects overlapping bookings for the same space, excluding cancelled
+bookings. Run `npm run db:seed` to add the sample spaces; additional spaces can
+be provisioned directly in the database.
+
 ## Validation and security
 
 - A global NestJS `ValidationPipe` validates DTOs and strips properties that are not included in the DTO (`whitelist: true`).
@@ -267,6 +301,8 @@ The response contains the current page of books and pagination metadata:
 - JWTs are verified using the `JWT_SECRET` environment variable.
 - `JwtAuthGuard` protects authenticated routes.
 - `RolesGuard` and the `@Roles()` decorator restrict book create, update, and delete operations to the `LIBRARIAN` role.
+- Borrow request creation requires the `PATRON` role; the admin request and booking routes require `LIBRARIAN`.
+- Space booking creation and space listing require a valid JWT. User IDs for requests and bookings are always read from the verified JWT user.
 - Book catalog read endpoints and genre endpoints are public in the current implementation.
 
 ## Postman collection
@@ -291,6 +327,7 @@ Run these commands from the `api` directory:
 | `npm run build` | Compile the application |
 | `npm run typecheck` | Run TypeScript type checking |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run Jest unit tests |
 | `npm run prisma:validate` | Validate the Prisma schema |
 | `npm run prisma:generate` | Generate Prisma Client |
 | `npm run db:seed` | Seed the sample catalog |
@@ -304,5 +341,6 @@ Run these commands from the `api` directory:
 5. **Prisma relations:** Prisma's `@relation(fields: [genreId], references: [id])` connects the Book foreign-key field to the Genre primary key. The `Genre.books` field represents the inverse one-to-many relation.
 6. **Unique constraints:** User email and genre name are unique. Book ISBN is unique when present, and the combination of book title and author is also unique.
 7. **Reviews:** Reviews are related to both a user and a book. A user can submit at most one review per book, and the database constrains review ratings to the range 1–5.
+8. **Borrowing and bookings:** Borrow requests and bookings reference existing users and catalog entities with restrictive delete actions to preserve transaction history. Booking overlap and active borrow uniqueness are enforced by service validation and database constraints.
 
 A relational model stores related entities in separate tables and connects them with keys. A document database may instead embed related data within a document. For this catalog, the relational approach avoids repeating genre information and supports consistent updates and referential integrity.

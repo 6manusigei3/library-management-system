@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { getAuthToken } from '../utils/auth.js';
 
-const SPACES = ['Quiet Study Room', 'Group Study Table', 'Reading Lounge'];
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 function getLocalDate() {
   const today = new Date();
@@ -10,16 +12,101 @@ function getLocalDate() {
   return `${year}-${month}-${day}`;
 }
 
+function getErrorMessage(body, status, resource) {
+  if (typeof body?.message === 'string') {
+    return body.message;
+  }
+  if (Array.isArray(body?.message)) {
+    return body.message.join(' ');
+  }
+  return `${resource} could not be ${
+    resource === 'Spaces' ? 'loaded' : 'submitted'
+  } (HTTP ${status}).`;
+}
+
 export default function SpaceBookingPage() {
   const [values, setValues] = useState({
-    space: '',
+    spaceId: '',
     date: '',
     startTime: '',
     endTime: '',
   });
+  const [spaces, setSpaces] = useState([]);
+  const [spacesLoading, setSpacesLoading] = useState(true);
+  const [spacesError, setSpacesError] = useState('');
+  const [spaceRetry, setSpaceRetry] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const token = getAuthToken();
+
+    async function loadSpaces() {
+      setSpacesLoading(true);
+      setSpacesError('');
+
+      if (!token) {
+        setSpacesError(
+          'Your sign-in token is not available. Please sign in again.',
+        );
+        setSpacesLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/spaces`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const body = await response.json().catch(() => null);
+
+        if (response.status === 401) {
+          navigate('/login', {
+            replace: true,
+            state: {
+              from: location,
+              message:
+                'Your session has ended. Sign in to view available spaces.',
+            },
+          });
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(getErrorMessage(body, response.status, 'Spaces'));
+        }
+        if (
+          !Array.isArray(body) ||
+          body.some(
+            (space) =>
+              space === null ||
+              typeof space !== 'object' ||
+              typeof space.id !== 'string' ||
+              typeof space.name !== 'string',
+          )
+        ) {
+          throw new Error('The server returned an unexpected space list.');
+        }
+        if (!controller.signal.aborted) {
+          setSpaces(body);
+        }
+      } catch (requestError) {
+        if (!controller.signal.aborted) {
+          setSpacesError(requestError.message || 'Spaces could not be loaded.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSpacesLoading(false);
+        }
+      }
+    }
+
+    loadSpaces();
+    return () => controller.abort();
+  }, [location, navigate, spaceRetry]);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -33,26 +120,91 @@ export default function SpaceBookingPage() {
     setError('');
     setSuccess('');
 
-    if (!values.space || !values.date || !values.startTime || !values.endTime) {
+    if (
+      !values.spaceId ||
+      !values.date ||
+      !values.startTime ||
+      !values.endTime
+    ) {
       setError('Please complete each field before continuing.');
       return;
     }
-    if (values.date < getLocalDate()) {
-      setError('Choose today or a future date.');
+
+    const startAt = new Date(`${values.date}T${values.startTime}`);
+    const endAt = new Date(`${values.date}T${values.endTime}`);
+    if (
+      !Number.isFinite(startAt.getTime()) ||
+      !Number.isFinite(endAt.getTime())
+    ) {
+      setError('Choose a valid booking date and time.');
       return;
     }
-    if (values.endTime <= values.startTime) {
+    if (startAt <= new Date()) {
+      setError('Choose a start time in the future.');
+      return;
+    }
+    if (endAt <= startAt) {
       setError('The end time must be later than the start time.');
       return;
     }
 
-    const booking = { ...values };
+    const token = getAuthToken();
+    if (!token) {
+      navigate('/login', {
+        state: {
+          from: location,
+          message: 'Your session has ended. Sign in to submit a booking.',
+        },
+      });
+      return;
+    }
+
+    const booking = {
+      spaceId: values.spaceId,
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+    };
     setSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    setSuccess(
-      `Your ${booking.space} request for ${booking.date}, ${booking.startTime}–${booking.endTime}, is ready. This demo does not submit or save bookings.`,
-    );
-    setSubmitting(false);
+
+    try {
+      const response = await fetch(`${API_URL}/bookings`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(booking),
+      });
+      const body = await response.json().catch(() => null);
+
+      if (response.status === 401) {
+        navigate('/login', {
+          replace: true,
+          state: {
+            from: location,
+            message: 'Your session has ended. Sign in to submit a booking.',
+          },
+        });
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(getErrorMessage(body, response.status, 'Booking'));
+      }
+      if (typeof body?.id !== 'string') {
+        throw new Error('The server returned an unexpected booking response.');
+      }
+
+      const selectedSpace = spaces.find(
+        (space) => space.id === booking.spaceId,
+      );
+      setSuccess(
+        `Your booking for ${selectedSpace?.name || 'the selected space'} was submitted.`,
+      );
+    } catch (requestError) {
+      setError(requestError.message || 'Your booking could not be submitted.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -61,13 +213,36 @@ export default function SpaceBookingPage() {
         <p className="eyebrow">Make a little room</p>
         <h1>Space booking</h1>
         <p className="page-description">
-          Choose a space and a time that suits your day.
+          Choose an available space and a time that suits your day.
         </p>
         <p className="booking-demo-note">
-          This is a frontend-only form. Space options are examples; requests are
-          not sent to or saved by a booking service.
+          Space options and availability are loaded from the library booking
+          service.
         </p>
 
+        {spacesError && (
+          <div className="form-error" role="alert">
+            <p>{spacesError}</p>
+            <button
+              className="retry-link"
+              type="button"
+              onClick={() => setSpaceRetry((current) => current + 1)}
+            >
+              Try again
+            </button>
+            {!getAuthToken() && (
+              <>
+                {' '}
+                <Link to="/login">Sign in</Link>
+              </>
+            )}
+          </div>
+        )}
+        {!spacesLoading && !spacesError && spaces.length === 0 && (
+          <p className="form-notice" role="status">
+            No active spaces are configured yet. Please contact library staff.
+          </p>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -79,20 +254,31 @@ export default function SpaceBookingPage() {
           </p>
         )}
 
-        <form className="account-form" onSubmit={handleSubmit} noValidate>
+        <form
+          className="account-form"
+          onSubmit={handleSubmit}
+          aria-busy={submitting || spacesLoading}
+          noValidate
+        >
           <label htmlFor="booking-space">Choose a space</label>
           <select
             id="booking-space"
-            name="space"
-            value={values.space}
+            name="spaceId"
+            value={values.spaceId}
             onChange={updateField}
-            disabled={submitting}
+            disabled={spacesLoading || submitting || spaces.length === 0}
             required
           >
-            <option value="">Select a space</option>
-            {SPACES.map((space) => (
-              <option value={space} key={space}>
-                {space}
+            <option value="">
+              {spacesLoading
+                ? 'Loading spaces…'
+                : spaces.length === 0
+                  ? 'No spaces available'
+                  : 'Select a space'}
+            </option>
+            {spaces.map((space) => (
+              <option value={space.id} key={space.id}>
+                {space.name}
               </option>
             ))}
           </select>
@@ -105,7 +291,7 @@ export default function SpaceBookingPage() {
             value={values.date}
             min={getLocalDate()}
             onChange={updateField}
-            disabled={submitting}
+            disabled={spacesLoading || submitting}
             required
           />
 
@@ -118,7 +304,7 @@ export default function SpaceBookingPage() {
                 type="time"
                 value={values.startTime}
                 onChange={updateField}
-                disabled={submitting}
+                disabled={spacesLoading || submitting}
                 required
               />
             </div>
@@ -130,7 +316,7 @@ export default function SpaceBookingPage() {
                 type="time"
                 value={values.endTime}
                 onChange={updateField}
-                disabled={submitting}
+                disabled={spacesLoading || submitting}
                 required
               />
             </div>
@@ -139,9 +325,13 @@ export default function SpaceBookingPage() {
           <button
             className="button button-dark account-submit"
             type="submit"
-            disabled={submitting}
+            disabled={spacesLoading || submitting || spaces.length === 0}
           >
-            {submitting ? 'Preparing request…' : 'Prepare booking request'}
+            {submitting
+              ? 'Submitting booking…'
+              : spacesLoading
+                ? 'Loading spaces…'
+                : 'Submit booking'}
           </button>
         </form>
       </div>

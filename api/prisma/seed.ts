@@ -33,6 +33,21 @@ const catalog = {
   ],
 } as const;
 
+const spaces = [
+  {
+    name: 'Quiet Study Room',
+    description: 'A quiet room for individual study.',
+  },
+  {
+    name: 'Group Study Table',
+    description: 'A shared table for small-group study.',
+  },
+  {
+    name: 'Reading Lounge',
+    description: 'A comfortable space for reading.',
+  },
+] as const;
+
 async function main(): Promise<void> {
   let bookCount = 0;
 
@@ -53,12 +68,21 @@ async function main(): Promise<void> {
     }
   }
 
-  const [genreTotal, bookTotal] = await Promise.all([
+  for (const space of spaces) {
+    await prisma.space.upsert({
+      where: { name: space.name },
+      update: { description: space.description },
+      create: space,
+    });
+  }
+
+  const [genreTotal, bookTotal, spaceTotal] = await Promise.all([
     prisma.genre.count(),
     prisma.book.count(),
+    prisma.space.count(),
   ]);
   console.log(
-    `Seed complete: ${genreTotal} genres and ${bookTotal} books available (${Object.keys(catalog).length} genres and ${bookCount} catalog books processed).`,
+    `Seed complete: ${genreTotal} genres, ${bookTotal} books and ${spaceTotal} spaces available (${Object.keys(catalog).length} genres, ${bookCount} catalog books and ${spaces.length} spaces processed).`,
   );
 }
 
